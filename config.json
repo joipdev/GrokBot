@@ -1,0 +1,12 @@
+{
+  "pollIntervalMs": 60000,
+  "candleGranularity": "FIVE_MINUTE",
+  "candleLookback": 96,
+  "minConviction": 0.62,
+  "maxNotionalUsd": 250,
+  "maxOpenPositions": 3,
+  "dailyLossCapUsd": 150,
+  "cooldownMsPerProduct": 900000,
+  "orderType": "limit",
+  "limitOffsetBps": 5
+}
