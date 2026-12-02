@@ -59,8 +59,8 @@ export function loadSecrets(): Secrets {
 
   const dryRun = (process.env.DRY_RUN ?? 'true').trim().toLowerCase() !== 'false'
   const coinbaseKeyName = (process.env.COINBASE_API_KEY_NAME ?? '').trim()
-  const coinbasePrivateKey = (process.env.COINBASE_API_PRIVATE_KEY ?? '').replace(/\n/g, '
-').trim()
+  // A PEM pasted on one line arrives with literal "\n" sequences; turn them into real line breaks.
+  const coinbasePrivateKey = (process.env.COINBASE_API_PRIVATE_KEY ?? '').replace(/\\n/g, '\n').trim()
   if (!dryRun && (!coinbaseKeyName || !coinbasePrivateKey)) {
     throw new Error('Coinbase credentials are required when DRY_RUN=false')
   }

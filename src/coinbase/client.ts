@@ -48,21 +48,36 @@ export class CoinbaseClient {
     return JSON.parse(text) as T
   }
 
+  /** Unauthenticated GET for Coinbase's public market-data endpoints: no API key needed. */
+  private async publicGet<T>(path: string): Promise<T> {
+    const res = await request(`${BASE}${path}`, { method: 'GET' })
+    const text = await res.body.text()
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw new Error(`coinbase GET ${path} -> ${res.statusCode}: ${text.slice(0, 300)}`)
+    }
+    return JSON.parse(text) as T
+  }
+
   async listAccounts(): Promise<Account[]> {
     const r = await this.call<{ accounts: Account[] }>('GET', '/api/v3/brokerage/accounts')
     return r.accounts
   }
 
+  // Market data comes from the public endpoints, so test mode needs no Coinbase key.
+  // The product endpoint has no bid/ask, so those come from the ticker endpoint.
   async getTicker(productId: string): Promise<ProductTicker> {
-    const r = await this.call<{
-      product_id: string; price: string; volume_24h: string
-      price_percentage_change_24h: string; best_bid: string; best_ask: string
-    }>('GET', `/api/v3/brokerage/products/${productId}`)
+    const [r, t] = await Promise.all([
+      this.publicGet<{
+        product_id: string; price: string; volume_24h: string; price_percentage_change_24h: string
+      }>(`/api/v3/brokerage/market/products/${productId}`),
+      this.publicGet<{ best_bid: string; best_ask: string }>(
+        `/api/v3/brokerage/market/products/${productId}/ticker?limit=1`),
+    ])
     return {
       productId: r.product_id,
       price: Number(r.price),
-      bid: Number(r.best_bid),
-      ask: Number(r.best_ask),
+      bid: Number(t.best_bid),
+      ask: Number(t.best_ask),
       volume24h: Number(r.volume_24h),
       pricePercentageChange24h: Number(r.price_percentage_change_24h),
     }
@@ -73,8 +88,8 @@ export class CoinbaseClient {
     const end = Math.floor(Date.now() / 1000)
     const start = end - seconds * limit
     const q = `start=${start}&end=${end}&granularity=${granularity}`
-    const r = await this.call<{ candles: CoinbaseCandle[] }>(
-      'GET', `/api/v3/brokerage/products/${productId}/candles?${q}`)
+    const r = await this.publicGet<{ candles: CoinbaseCandle[] }>(
+      `/api/v3/brokerage/market/products/${productId}/candles?${q}`)
     return r.candles
       .map((c) => ({
         start: Number(c.start),
